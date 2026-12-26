@@ -1,0 +1,37 @@
+name: Generate GitHub Contribution Chart
+
+on:
+  # 每天 UTC 时间 00:00（北京时间 08:00）自动运行一次
+  schedule:
+    - cron: "0 0 * * *"
+  # 支持在 Actions 页面手动触发测试
+  workflow_dispatch:
+  # 每次向 main 分支推送代码时触发（可选）
+  push:
+    branches:
+      - main
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Generate SVG Chart
+        uses: Platane/snk/svg-only@v3
+        with:
+          # 自动获取当前仓库拥有者的用户名，也可手动替换为具体用户名
+          github_user_name: ${{ github.repository_owner }}
+          # 输出的 SVG 文件路径及配色配置
+          outputs: |
+            dist/github-contribution-grid.svg
+            dist/github-contribution-grid-dark.svg?palette=github-dark
+
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          # 强制覆盖历史记录，避免仓库体积随时间膨胀
+          force_orphan: true
+
