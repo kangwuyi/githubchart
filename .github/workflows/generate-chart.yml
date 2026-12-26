@@ -43,13 +43,17 @@ jobs:
       # -----------------------------------------------------------------------
       # 风格二：3D 等距立体柱状图（yoshi389111/github-profile-3d-contrib）
       # 注意：此 Action 全部参数均通过 env 环境变量传入，不能使用 with
+      # 注意：该 Action 默认固定输出到仓库根目录的 profile-3d-contrib/ 文件夹
       # -----------------------------------------------------------------------
       - name: Generate 3D Contribution Chart
         uses: yoshi389111/github-profile-3d-contrib@latest
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           USERNAME: ${{ github.repository_owner }}
-          OUTPUT_DIR: dist/3d
+
+      # 将生成的 3D 图表目录移动至 dist/3d，确保后续能一起部署到 GitHub Pages
+      - name: Move 3D Charts to dist
+        run: mv profile-3d-contrib dist/3d
 
       # -----------------------------------------------------------------------
       # 风格三：原版纯静态网格图（通过官方 GraphQL API 直接生成，100% 稳定）
