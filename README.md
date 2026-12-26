@@ -65,8 +65,8 @@ jobs:
 2. 等待约 30 秒变成绿色对勾后，仓库会自动生成一个名为 `gh-pages` 的分支。
 3. 进入仓库的 **Settings** -> 左侧栏的 **Pages**。
 4. 在 **Build and deployment** 下方：
-   * **Source** 选择 `Deploy from a branch`。
-   * **Branch** 选择 `gh-pages` 和 `/ (root)`，点击 **Save**。
+   - **Source** 选择 `Deploy from a branch`。
+   - **Branch** 选择 `gh-pages` 和 `/ (root)`，点击 **Save**。
 
 ---
 
@@ -74,18 +74,18 @@ jobs:
 
 等待约 1 分钟部署生效后，即可在任何网页、个人博客或 README 中通过以下链接直接引用（将 `<你的用户名>` 和 `<仓库名>` 替换为实际名称）：
 
-* **GitHub Pages 直链（支持自定义域名）**：
-  * 浅色主题：`https://<你的用户名>.github.io/<仓库名>/github-contribution-grid.svg`
-  * 深色主题：`https://<你的用户名>.github.io/<仓库名>/github-contribution-grid-dark.svg`
-* **jsDelivr 全球 CDN 加速链接**：
-  * `https://jsdelivr.net<你的用户名>/<仓库名>@gh-pages/github-contribution-grid.svg`
+- **GitHub Pages 直链（支持自定义域名）**：
+  - 浅色主题：`https://kangwuyi.github.io/githubchart/github-contribution-grid.svg`
+  - 深色主题：`https://kangwuyi.github.io/githubchart/github-contribution-grid-dark.svg`
+- **jsDelivr 全球 CDN 加速链接**：
+  - `https://jsdelivr.net<你的用户名>/<仓库名>@gh-pages/github-contribution-grid.svg`
 
 ---
 
 ## 视觉风格说明与小贴士
 
-* **样式差异**：`Platane/snk` 默认会在贡献热力图上生成一条“贪吃蛇”吃掉提交方格的动态 SVG 动画。如果更偏好原版 `githubchart-api` 的**纯静态、无动画标准热力图网格**，只需将上述 YAML 中的 `Platane/snk/svg-only@v3` 替换为 `jamesgeorge007/github-activity-readme` 或 `isogram/github-contribution-chart` 等纯静态生成器即可。
-* **自定义颜色**：`snk` 支持通过输出路径参数自定义颜色，例如：
+- **样式差异**：`Platane/snk` 默认会在贡献热力图上生成一条“贪吃蛇”吃掉提交方格的动态 SVG 动画。如果更偏好原版 `githubchart-api` 的**纯静态、无动画标准热力图网格**，只需将上述 YAML 中的 `Platane/snk/svg-only@v3` 替换为 `jamesgeorge007/github-activity-readme` 或 `isogram/github-contribution-chart` 等纯静态生成器即可。
+- **自定义颜色**：`snk` 支持通过输出路径参数自定义颜色，例如：
   ```text
   dist/custom.svg?color_snake=orange&color_dots=#ebedf0,#9be9a8,#40c463,#30a14e,#216e39
   ```
