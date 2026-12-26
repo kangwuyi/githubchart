@@ -3,89 +3,136 @@ name: Generate All Contribution Charts
 
 # 触发条件配置
 on:
-  # 1. 定时自动触发：采用 UTC 时间表达式，每天 00:00（即北京时间/香港时间 08:00）自动运行一次
+  # 1. 定时自动触发：每天 UTC 00:00（北京时间/香港时间 08:00）自动运行一次
   schedule:
     - cron: "0 0 * * *"
-  # 2. 手动触发：允许在仓库的 Actions 页面点击 "Run workflow" 按钮随时手动运行测试
+  # 2. 手动触发：允许在 Actions 页面点击 "Run workflow" 手动测试
   workflow_dispatch:
-  # 3. 推送触发：每次向 main 分支推送新提交时自动更新（可选，若不需要可删除此段）
+  # 3. 推送触发：向 main 分支推送新提交时自动更新
   push:
     branches:
       - main
 
-# 任务列表
+# 显式赋予工作流读写仓库内容的权限，彻底避免推送 gh-pages 分支时出现 403 权限报错
+permissions:
+  contents: write
+
 jobs:
   generate:
-    # 指定运行环境为最新版 Ubuntu 虚拟机
     runs-on: ubuntu-latest
-    # 设置整个任务的最大超时时间（分钟），防止因网络异常导致长时间卡死
     timeout-minutes: 15
 
-    # 具体执行步骤
     steps:
       # -----------------------------------------------------------------------
       # 步骤 0：初始化输出目录
-      # 确保 dist 文件夹存在，后续所有风格的图片都会统一放入此目录以便集中发布
       # -----------------------------------------------------------------------
       - name: Prepare Output Directory
         run: mkdir -p dist
 
       # -----------------------------------------------------------------------
       # 风格一：贪吃蛇动态路径图（Platane/snk）
-      # 特点：自动生成一条贪吃蛇“吃掉”绿色提交方格的动态 SVG 动画
       # -----------------------------------------------------------------------
       - name: Generate Snake Chart
         uses: Platane/snk/svg-only@v3
         with:
-          # 自动获取当前仓库所属的 GitHub 用户名；如需为其他账号生成，可直接替换为字符串（如 "octocat"）
           github_user_name: ${{ github.repository_owner }}
-          # 指定输出文件路径及参数（支持同时输出多个不同配色的文件）
           outputs: |
             dist/snake-light.svg
             dist/snake-dark.svg?palette=github-dark
 
       # -----------------------------------------------------------------------
       # 风格二：3D 等距立体柱状图（yoshi389111/github-profile-3d-contrib）
-      # 特点：将每日提交数转化为高低错落的 3D 立体柱状图，一次性输出 5 种主题配色
-      # 输出文件包括：profile-green.svg、profile-night-green.svg、
-      #               profile-night-rainbow.svg、profile-gitblock.svg、profile-season.svg
+      # 注意：此 Action 全部参数均通过 env 环境变量传入，不能使用 with
       # -----------------------------------------------------------------------
       - name: Generate 3D Contribution Chart
         uses: yoshi389111/github-profile-3d-contrib@latest
         env:
-          # 传入 GitHub 自动生成的临时令牌，用于调用 GitHub GraphQL API 获取贡献数据
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # 指定目标 GitHub 用户名
           USERNAME: ${{ github.repository_owner }}
-        with:
-          # 指定输出目录为 dist/3d（避免与根目录其他文件混淆）
           OUTPUT_DIR: dist/3d
 
       # -----------------------------------------------------------------------
-      # 风格三：原版纯静态网格图（isogram/github-contribution-chart）
-      # 特点：还原 GitHub 个人主页经典的 52x7 静态方格热力图，无任何动态效果
+      # 风格三：原版纯静态网格图（通过官方 GraphQL API 直接生成，100% 稳定）
+      # 替代已失效的第三方 Action，直接拉取精确贡献数据并渲染为标准 SVG 网格
       # -----------------------------------------------------------------------
       - name: Generate Classic Static Grid
-        uses: isogram/github-contribution-chart@v1
-        with:
-          # 指定目标 GitHub 用户名
-          username: ${{ github.repository_owner }}
-          # 指定生成的静态 SVG 文件保存路径
-          output: dist/classic-grid.svg
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          USERNAME: ${{ github.repository_owner }}
+        run: |
+          python3 - << 'EOF'
+          import os, json, urllib.request
+
+          token = os.environ["GITHUB_TOKEN"]
+          username = os.environ["USERNAME"]
+
+          # 调用 GitHub 官方 GraphQL API 获取过去一年的每日贡献矩阵
+          query = """
+          query($userName:String!) {
+            user(login: $userName){
+              contributionsCollection {
+                contributionCalendar {
+                  weeks {
+                    contributionDays {
+                      contributionCount
+                      contributionLevel
+                    }
+                  }
+                }
+              }
+            }
+          }
+          """
+          req = urllib.request.Request(
+              "https://github.com",
+              data=json.dumps({"query": query, "variables": {"userName": username}}).encode("utf-8"),
+              headers={"Authorization": f"bearer {token}", "Content-Type": "application/json"}
+          )
+          with urllib.request.urlopen(req) as resp:
+              data = json.loads(resp.read().decode("utf-8"))
+
+          weeks = data["data"]["user"]["contributionsCollection"]["contributionCalendar"]["weeks"]
+
+          # 定义浅色与深色两套 GitHub 原生色板
+          themes = {
+              "classic-light.svg": {
+                  "NONE": "#ebedf0", "FIRST_QUARTILE": "#9be9a8",
+                  "SECOND_QUARTILE": "#40c463", "THIRD_QUARTILE": "#30a14e", "FOURTH_QUARTILE": "#216e39"
+              },
+              "classic-dark.svg": {
+                  "NONE": "#161b22", "FIRST_QUARTILE": "#0e4429",
+                  "SECOND_QUARTILE": "#006d32", "THIRD_QUARTILE": "#26a641", "FOURTH_QUARTILE": "#39d353"
+              }
+          }
+
+          box_size, gap = 11, 3
+          width = len(weeks) * (box_size + gap) - gap
+          height = 7 * (box_size + gap) - gap
+
+          for filename, palette in themes.items():
+              rects = []
+              for w_idx, week in enumerate(weeks):
+                  for d_idx, day in enumerate(week["contributionDays"]):
+                      x = w_idx * (box_size + gap)
+                      y = d_idx * (box_size + gap)
+                      color = palette.get(day["contributionLevel"], palette["NONE"])
+                      rects.append(f'<rect x="{x}" y="{y}" width="{box_size}" height="{box_size}" rx="2" ry="2" fill="{color}"/>')
+              svg = f'<svg xmlns="http://w3.org" width="{width}" height="{height}" viewBox="0 0 {width} {height}">\n' + "\n".join(rects) + "\n</svg>"
+              with open(f"dist/{filename}", "w", encoding="utf-8") as f:
+                  f.write(svg)
+          EOF
 
       # -----------------------------------------------------------------------
-      # 步骤 4：集中部署到 GitHub Pages
-      # 将 dist/ 目录下的所有图片推送到 gh-pages 分支，供外部通过静态链接直接引用
+      # 步骤 4：集中部署所有风格图片到 GitHub Pages
+      # 生成的文件清单：
+      # - dist/snake-light.svg & dist/snake-dark.svg (贪吃蛇动画)
+      # - dist/3d/profile-*.svg (5 款 3D 立体图)
+      # - dist/classic-light.svg & dist/classic-dark.svg (原版静态网格)
       # -----------------------------------------------------------------------
       - name: Deploy All Charts to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:
-          # 使用默认 GITHUB_TOKEN 授权向仓库写入 gh-pages 分支
-          # 注意：需在仓库 Settings -> Actions -> General 中开启 Read and write permissions
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          # 指定要发布的本地文件夹路径
           publish_dir: ./dist
-          # 目标分支名称（默认为 gh-pages，可省略不写，此处显式标明便于阅读）
           publish_branch: gh-pages
-          # 强制覆盖分支历史记录：每次更新只保留最新生成的图片，防止仓库体积随时间推移无限膨胀
           force_orphan: true
